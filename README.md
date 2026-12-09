@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-An NVIDIA-optimized build of the [larp](https://github.com/larpcity/larp)
+An NVIDIA-optimized build of the [larp](https://github.com/gamingwithhomie/larp)
 compatibility layer that runs **GTA VI (Xbox Series X|S)** natively on Windows
 from game files you supply. larp is a clean-room GDK / XGameRuntime
 translation layer that maps `d3d12_xs` → `d3d12`, recompiles RDNA2 shaders to
@@ -30,7 +30,7 @@ larp-NVIDIA-complete-v1.3/
     └── larp/
         ├── larp.exe           compatibility layer binary
         ├── dlss/              NVIDIA Streamline DLSS-G (7 DLLs)
-        └── shader-replace/    replacement compute shaders (85 .dxil)
+        └── shader-replace/    replacement compute shaders (.dxil + .interface + .views)
 ```
 
 `launch.exe` runs `larp.exe` from the clean `tools\larp` directory. This is
@@ -103,11 +103,16 @@ shows a dialog listing exactly what is absent; otherwise it launches the game.
 | `LARP_DSTORAGE_CACHE_GB=32` | Cuts DirectStorage cache 256 GB → 32 GB |
 | `LARP_KEPT_MIPS_MB=384` | Bounds texture residency for 8 GB VRAM |
 | `LARP_PRELOAD_THREADS=4` | Bounds shader-compile memory pressure (16 GB safe) |
-| 1080p + DLSS quality + NIS | Balanced upscale for 8 GB cards |
+| `LARP_RESOLUTION=1920x1080` | Locks output resolution to 1080p |
+| `LARP_UPSCALER=dlss` + `quality` | DLSS upscaling at quality preset |
+| `LARP_FRAME_GENERATION=3x` | 3x DLSS frame generation |
+| `LARP_SHARPENING=0.4` | NIS sharpening |
 | `LARP_CONTROLS=mnk` | In-house PC mouse & keyboard bindings |
 
 All of these are set inside `launch.exe` (see `launch.go`); you don't need to
-edit anything.
+edit anything. The game's own quality preset is read from
+`%LOCALAPPDATA%\larp\data\7952987A\settings.ini`; the `settings.ini` shipped in
+this repo is a reference copy of those presets.
 
 ---
 
