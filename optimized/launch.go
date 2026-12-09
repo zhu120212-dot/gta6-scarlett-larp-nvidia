@@ -68,7 +68,26 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Point larp's data dir (settings.ini, controls.ini, saves) at the
+	// package's own `data` folder instead of %LOCALAPPDATA%\larp\data, so the
+	// shipped settings.ini actually takes effect and nothing depends on a
+	// pre-existing install.
+	dataDir := filepath.Join(root, "data")
+	titleDataDir := filepath.Join(dataDir, "7952987A")
+
+	// Seed the title's settings.ini from the package root on first run, so the
+	// quality presets ship with the build and survive across launches.
+	srcSettings := filepath.Join(root, "settings.ini")
+	dstSettings := filepath.Join(titleDataDir, "settings.ini")
+	if _, err := os.Stat(dstSettings); os.IsNotExist(err) {
+		if b, e := os.ReadFile(srcSettings); e == nil {
+			os.MkdirAll(titleDataDir, 0o755)
+			os.WriteFile(dstSettings, b, 0o644)
+		}
+	}
+
 	env := map[string]string{
+		"LARP_DATA_DIR":          dataDir,
 		"LARP_PRELOAD_THREADS":  "4",
 		"LARP_KEPT_MIPS_MB":     "384",
 		"LARP_OWNERLESS_VIEWS":  "65536",

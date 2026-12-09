@@ -110,9 +110,10 @@ shows a dialog listing exactly what is absent; otherwise it launches the game.
 | `LARP_CONTROLS=mnk` | In-house PC mouse & keyboard bindings |
 
 All of these are set inside `launch.exe` (see `launch.go`); you don't need to
-edit anything. The game's own quality preset is read from
-`%LOCALAPPDATA%\larp\data\7952987A\settings.ini`; the `settings.ini` shipped in
-this repo is a reference copy of those presets.
+edit anything. On first launch, `launch.exe` copies `settings.ini` into the
+package's `data\7952987A\` folder and points larp at it (`LARP_DATA_DIR`), so
+the quality presets take effect with no `%LOCALAPPDATA%` setup and survive
+across launches.
 
 ---
 
