@@ -1,12 +1,13 @@
-# larp-NVIDIA — GTA VI (Xbox Series X|S) on Windows
+# gta6-scarlett-larp-nvidia — GTA VI (Xbox Series X|S) on Windows
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-An independently maintained, NVIDIA-tuned distribution that runs **GTA VI
-(Xbox Series X|S)** natively on Windows from game files you supply — a
-clean-room GDK / XGameRuntime translation layer that maps `d3d12_xs` →
-`d3d12`, recompiles RDNA2 shaders to DXIL at runtime, and passes DirectStorage
-I/O through to the host filesystem. No emulation, no virtualization.
+An independently maintained, NVIDIA-tuned **larp** distribution that runs
+**GTA VI (Xbox Series X|S)** natively on Windows from game files you supply —
+a clean-room GDK / XGameRuntime translation layer for the **Scarlett**
+console SDK that maps `d3d12_xs` → `d3d12`, recompiles RDNA2 shaders to DXIL
+at runtime, and passes DirectStorage I/O through to the host filesystem. No
+emulation, no virtualization.
 
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
@@ -102,7 +103,7 @@ each window title bar:
 | Driving a speedboat in the open sea | `24 fps · 41.0 ms · 3195 draws` | ![boat 24fps](docs/media/gameplay-boat-24fps.png) |
 
 Short unedited clips of the same sessions are attached to the
-[latest release](https://github.com/zhu120212-dot/larp-NVIDIA/releases) as
+[latest release](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases) as
 `gameplay-*.mp4`.
 
 ---
@@ -121,7 +122,7 @@ Short unedited clips of the same sessions are attached to the
 ## Usage
 
 1. Download `larp-NVIDIA-complete-v1.3.zip` from
-   **[Releases](https://github.com/zhu120212-dot/larp-NVIDIA/releases)** and
+   **[Releases](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases)** and
    extract it.
 2. Place your game files (`game_scarlett_master.exe` and the `.rpf` archives)
    in the same folder as `launch.exe`.
