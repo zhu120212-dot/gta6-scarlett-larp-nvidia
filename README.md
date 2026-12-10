@@ -59,12 +59,32 @@ source always match.
 
 ## Verified performance (real hardware)
 
+Measured on a retail laptop with the game running in the open world. Frame
+time / draw counts are read **live from the larp window title bar** during
+recording — no estimation, no post-processing.
+
 | Metric | Value |
 |--------|-------|
 | Hardware | RTX 5060 Laptop 8 GB + Core Ultra 7 255HX + 16 GB RAM, Windows 11 |
-| Title frame rate | **stable ~30 fps — near-zero stutter** |
+| Observed frame rate | **24–31 fps** across three separate sessions |
+| Best-case | **31 fps** (bridge water area, 32.7 ms / 3299 draws) |
+| Typical | **24–25 fps** (open-sea boat, 39–41 ms / 3195–4811 draws) |
 | GPU render time | ~15.8 ms (GPU is not the bottleneck) |
 | Bottleneck | CPU single-threaded submission |
+
+**Evidence.** The stills below are frames pulled straight from unedited screen
+recordings (`30 fps` capture, 2560×1528). The frame-rate readout is visible in
+each window title bar:
+
+| Session | Scene | Title-bar readout | Still |
+|---------|-------|-------------------|-------|
+| Prologue dialogue on a boat | `25 fps · 39.2 ms · 4811 draws` | ![dialogue 25fps](docs/media/gameplay-dialogue-25fps.png) |
+| Bridge water area + graphics settings | `31 fps · 32.7 ms · 3299 draws` | ![bridge 31fps](docs/media/gameplay-bridge-31fps.png) |
+| Driving a speedboat in the open sea | `24 fps · 41.0 ms · 3195 draws` | ![boat 24fps](docs/media/gameplay-boat-24fps.png) |
+
+Short unedited clips of the same sessions are attached to the
+[latest release](https://github.com/zhu120212-dot/larp-NVIDIA/releases) as
+`gameplay-*.mp4`.
 
 ---
 
