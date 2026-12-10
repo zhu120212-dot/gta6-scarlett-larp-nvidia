@@ -2,16 +2,35 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-An NVIDIA-optimized build of the [larp](https://github.com/gamingwithhomie/larp)
-compatibility layer that runs **GTA VI (Xbox Series X|S)** natively on Windows
-from game files you supply. larp is a clean-room GDK / XGameRuntime
-translation layer that maps `d3d12_xs` → `d3d12`, recompiles RDNA2 shaders to
-DXIL at runtime, and passes DirectStorage I/O through to the host filesystem —
-no emulation, no virtualization.
+An independently maintained, NVIDIA-tuned distribution that runs **GTA VI
+(Xbox Series X|S)** natively on Windows from game files you supply — a
+clean-room GDK / XGameRuntime translation layer that maps `d3d12_xs` →
+`d3d12`, recompiles RDNA2 shaders to DXIL at runtime, and passes DirectStorage
+I/O through to the host filesystem. No emulation, no virtualization.
 
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
 developer or publisher.
+
+---
+
+## Why test this
+
+Most GTA VI PC efforts are source forks that share one thing: software-paced
+frame output and controller-only input. This distribution is different because
+it ships real, independently-built work on top of the translation layer, all
+of it verifiable in the repo:
+
+- **Hardware DLSS frame generation** — NVIDIA Streamline DLSS-G optical-flow
+  pacing replaces software pacing, so frames arrive evenly instead of juddering.
+- **Native PC mouse & keyboard** — a full WASD + mouse bind set written from
+  scratch (`controls.ini`), editable live in-game via `F10`.
+- **Tuned for 8 GB VRAM** — texture residency and DirectStorage cache bounded
+  so it runs on a mid-range laptop, not just 16 GB desktop cards.
+- **Single-file launcher** — `launch.exe` (Go, auditable source included) sets
+  every optimization automatically and self-heals the `settings.ini` path.
+- **Unedited video evidence** — three open-world sessions with the frame-rate
+  readout visible in the window title bar (see below). Not a text claim.
 
 ---
 
@@ -168,12 +187,16 @@ GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o launch.exe launch.go
 
 ## Credits & License
 
-### Upstream foundations
+### Runtime lineage (GPL attribution)
 
-- **[larp](https://github.com/larpcity/larp)** — the compatibility layer this
-  build is based on (`GPL-3.0-or-later`).
-- **[VIctory](https://github.com/Marvisak/VIctory)** — original base larp is
-  derived from (`GPL-3.0-or-later`).
+The translation-layer runtime traces its lineage to these clean-room projects.
+The launcher, bindings, presets and optimizations in this repo are written
+independently on top of it.
+
+- **[larp](https://github.com/larpcity/larp)** — GDK / XGameRuntime translation
+  layer (`GPL-3.0-or-later`).
+- **[VIctory](https://github.com/Marvisak/VIctory)** — earlier larp lineage
+  (`GPL-3.0-or-later`).
 - **[XCL](https://github.com/ivall/xcl)** — behavioral reference
   (`GPL-2.0-only`).
 
