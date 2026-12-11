@@ -1,6 +1,9 @@
 # gta6-scarlett-larp-nvidia — GTA VI (Xbox Series X|S) on Windows
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v1.3.0-brightgreen)](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange)](#)
+[![GPU: NVIDIA DLSS](https://img.shields.io/badge/GPU-NVIDIA%20DLSS%20frame%20gen-76B900)](#)
 
 An independently maintained, NVIDIA-tuned **larp** distribution that runs
 **GTA VI (Xbox Series X|S)** natively on Windows from game files you supply —
