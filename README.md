@@ -1,7 +1,7 @@
 # gta6-scarlett-larp-nvidia — GTA VI (Xbox Series X|S) on Windows
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.3.0-brightgreen)](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases)
+[![Release](https://img.shields.io/badge/release-v1.4.0-brightgreen)](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases)
 [![Language: Rust](https://img.shields.io/badge/language-Rust-orange)](#)
 [![GPU: NVIDIA DLSS](https://img.shields.io/badge/GPU-NVIDIA%20DLSS%20frame%20gen-76B900)](#)
 
@@ -25,14 +25,20 @@ frame output and controller-only input. This distribution is different because
 it ships real, independently-built work on top of the translation layer, all
 of it verifiable in the repo:
 
-- **Hardware DLSS frame generation** — NVIDIA Streamline DLSS-G optical-flow
-  pacing replaces software pacing, so frames arrive evenly instead of juddering.
+- **Frame generation that knows when not to run** — DLSS-G optical flow has
+  nothing to interpolate below ~28 fps, and the frames it invents there come
+  out as blocks. This build gates generation on the title's own frame time
+  with 28/32 hysteresis (`dlssfg.rs` `generation_allowed`), so it pauses
+  instead of producing artefacts.
+- **Auto resolution that closes the loop** — the render scale steps down the
+  same ladder the settings menu offers, holding a target frame rate, and
+  steps back up when the GPU has room (`dlss.rs` `auto_scale`). It rides the
+  title's existing frame-reset path, so no new plumbing was needed.
 - **Native PC mouse & keyboard** — a full WASD + mouse bind set written from
   scratch (`controls.ini`), editable live in-game via `F10`.
-- **Tuned for 8 GB VRAM** — texture residency and DirectStorage cache bounded
-  so it runs on a mid-range laptop, not just 16 GB desktop cards.
-- **Single-file launcher** — `launch.exe` (Go, auditable source included) sets
-  every optimization automatically and self-heals the `settings.ini` path.
+- **A graphics menu, not a text file** — `launch.exe` opens a keyboard-driven
+  panel (preset / VRS / frame generation / display mode / auto resolution)
+  and writes the chosen quality keys into `settings.ini` in place.
 - **Unedited video evidence** — three open-world sessions with the frame-rate
   readout visible in the window title bar (see below). Not a text claim.
 
@@ -44,9 +50,11 @@ This repo ships a **single-file launcher** plus the runtime it needs, ready to
 extract and run:
 
 ```
-larp-NVIDIA-complete-v1.3/
+larp-NVIDIA-complete-v1.4/
 ├── launch.exe                 single-file launcher (double-click to run)
 ├── launch.go                  launcher source (auditable, rebuildable)
+├── picker.ps1                 the graphics panel (WinForms, one file)
+├── launcher.ini               defaults when the panel is skipped
 ├── controls.ini               PC mouse & keyboard bindings
 ├── settings.ini               quality presets tuned for 8 GB VRAM
 └── tools/
@@ -76,7 +84,8 @@ source always match.
 | Frame generation | ✅ Working | NVIDIA Streamline DLSS-G |
 | Mouse & keyboard | ✅ Working | In-house PC bindings (`controls.ini`) |
 | Long-play stability | ✅ Working | Ownerless-view fix for 70-min stutter |
-| CPU submission | ⚠️ Bottleneck | Ecosystem-wide (single-threaded) |
+| CPU submission | ✅ Not the limit | Measured 0.12 ms preparing / 38 ms frame |
+| GPU load | ⚠️ The limit | 83% busy; the frame time is the card's work |
 
 ---
 
@@ -92,8 +101,12 @@ recording — no estimation, no post-processing.
 | Observed frame rate | **24–31 fps** across three separate sessions |
 | Best-case | **31 fps** (bridge water area, 32.7 ms / 3299 draws) |
 | Typical | **24–25 fps** (open-sea boat, 39–41 ms / 3195–4811 draws) |
-| GPU render time | ~15.8 ms (GPU is not the bottleneck) |
-| Bottleneck | CPU single-threaded submission |
+| GPU busy | ~83% of the frame |
+| Frame breakdown | 31.5 ms GPU work + 0.12 ms translation + I/O |
+
+Those figures are from **v1.3** (8 GB VRAM, 16 GB RAM). The interesting part
+of the breakdown is what is *not* in it: the translation layer costs 0.12 ms
+of a 38 ms frame, so CPU-side work is not what limits this. The card is.
 
 **Evidence.** The stills below are frames pulled straight from unedited screen
 recordings (`30 fps` capture, 2560×1528). The frame-rate readout is visible in
@@ -124,7 +137,7 @@ Short unedited clips of the same sessions are attached to the
 
 ## Usage
 
-1. Download `larp-NVIDIA-complete-v1.3.zip` from
+1. Download `larp-NVIDIA-complete-v1.4.zip` from
    **[Releases](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases)** and
    extract it.
 2. Place your game files (`game_scarlett_master.exe` and the `.rpf` archives)
@@ -132,31 +145,114 @@ Short unedited clips of the same sessions are attached to the
 3. Double-click **`launch.exe`**.
 
 The launcher verifies every required file first. If anything is missing it
-shows a dialog listing exactly what is absent; otherwise it launches the game.
+shows a dialog listing exactly what is absent; otherwise it opens the graphics
+panel:
+
+```
+ QUALITY PRESET            < MEDIUM  >
+ VARIABLE RATE SHADING     < OFF     >
+ FRAME GENERATION          < ON      >
+ BACK UP SETTINGS.INI      < ON      >
+ DISPLAY MODE              < FULLSCREEN >
+ AUTO RESOLUTION           < 60      >
+```
+
+Arrow keys move and change, Enter launches, Esc cancels without starting
+anything. The panel is drawn by `picker.ps1` (plain WinForms, one file, no
+runtime to install) and its answer overrides `launcher.ini` for that run.
+
+For unattended runs — a benchmark, a recording — set `preset` in
+`launcher.ini` to `low` / `medium` / `high` / `ultra` and the panel is skipped.
 
 ---
 
 ## Optimizations in this build
 
-| Optimization | Effect |
-|--------------|--------|
-| `LARP_FG_BACKEND=streamline` | NVIDIA Streamline DLSS-G frame generation (kills judder) |
-| `LARP_NO_TEARING=1` | Vertical sync for tear-free output |
+Everything below is set by `launch.exe`; nothing needs editing by hand.
+
+| Switch | What it does |
+|--------|--------------|
+| `LARP_UPSCALER=dlss` | NVIDIA DLSS in place of the title's own upscaler |
+| `LARP_UPSCALER_SCALE` | Render scale, from the preset (performance / balanced / quality) |
+| `LARP_AUTO_SCALE=30/60` | Holds that frame rate by stepping the render scale (see below) |
+| `LARP_FRAME_GENERATION=3x` | DLSS-G, 2 generated frames per title frame |
+| `LARP_VRS=off` | Variable rate shading; off by default, see the note below |
+| `LARP_DISPLAY_MODE` | Borderless full screen or windowed |
+| `LARP_NO_TEARING=1` | Composed flip, no tearing |
 | `LARP_OWNERLESS_VIEWS=65536` | Prevents the 70-minute frame-time doubling |
-| `LARP_DSTORAGE_CACHE_GB=32` | Cuts DirectStorage cache 256 GB → 32 GB |
-| `LARP_KEPT_MIPS_MB=384` | Bounds texture residency for 8 GB VRAM |
-| `LARP_PRELOAD_THREADS=4` | Bounds shader-compile memory pressure (16 GB safe) |
-| `LARP_RESOLUTION=1920x1080` | Locks output resolution to 1080p |
-| `LARP_UPSCALER=dlss` + `quality` | DLSS upscaling at quality preset |
-| `LARP_FRAME_GENERATION=3x` | 3x DLSS frame generation |
-| `LARP_SHARPENING=0.4` | NIS sharpening |
+| `LARP_PRELOAD_THREADS` | Pipeline-compile workers; unset = from cores and RAM |
+| `LARP_QUAD_PREWARM=0` | No quad-mask variants built ahead of use |
+| `LARP_DSTORAGE_CACHE_GB` | DirectStorage cache, sized from free disk space |
 | `LARP_CONTROLS=mnk` | In-house PC mouse & keyboard bindings |
 
-All of these are set inside `launch.exe` (see `launch.go`); you don't need to
-edit anything. On first launch, `launch.exe` copies `settings.ini` into the
-package's `data\7952987A\` folder and points larp at it (`LARP_DATA_DIR`), so
-the quality presets take effect with no `%LOCALAPPDATA%` setup and survive
-across launches.
+`launch.exe` copies `settings.ini` into the package's `data\7952987A\` folder
+and points larp at it (`LARP_DATA_DIR`), so the quality presets take effect
+with no `%LOCALAPPDATA%` setup and survive across launches. The preset writes
+only the 13 keys that move frame time; the other 400+ lines of the file keep
+whatever they had, comments included (verified: 21,640 bytes and 441 lines in,
+same out).
+
+### Auto resolution and the frame-generation band
+
+These two are one mechanism and only make sense together.
+
+DLSS-G invents frames between the title's own. Below roughly 28 fps there is
+too much motion between two frames for optical flow to find correspondences,
+so it extrapolates — and extrapolated frames are the blocky halo you see
+around moving edges. Measured on this hardware at 20 fps: visible blocks on
+every moving object.
+
+So generation is gated:
+
+```rust
+// dlssfg.rs — 28/32 hysteresis, the gap is what keeps a rate sitting on the
+// line from flickering between the two states
+let each = if generation_allowed() { each } else { 0 };
+```
+
+That alone would leave frame generation permanently off on a card that cannot
+reach 28 fps. The other half steps the render scale instead of letting the
+rate fall through that line:
+
+```rust
+// dlss.rs — the same ladder the settings menu offers
+const SCALES: [f64; 6] = [1.0, 0.77, 2.0 / 3.0, 0.58, 0.5, 1.0 / 3.0];
+```
+
+Down after 45 frames over 115% of the target budget, up after 210 frames
+under 80%, 150-frame cooldown after either. Every step makes the title rebuild
+its render targets, so those counts are deliberately wide — an oscillating
+scale would be worse than a soft picture.
+
+The loop was already there: `ask_scale` existed for the settings menu, and
+`render_frame_begins` already raises the title's frame reset when what is
+asked differs from what it was told. What was missing was something deciding
+*when* to ask.
+
+### VRS is off by default, and here is why
+
+`crates/larp-gpu/src/vrs.rs` sets `RSSetShadingRate` on every list reset (a
+reset returns the rate to 1x1 and the title never sets one). It is implemented
+and it works — and it makes the picture worse with DLSS on.
+
+At `1x2` the DLSS input and the frame-generation motion vectors stop being
+per-pixel. The reconstructor reads per-pixel data; given a coarser rate it
+turns the whole image into horizontal bands. Measured: `1x2` gave **19 fps**
+where `1x1` gave **26** — slower, not faster, because the upscaler fell back
+to a path that does more work. So the default is off, and the menu row is
+there for anyone running with the upscaler and frame generation both off.
+
+### What was measured and rejected
+
+Recorded so nobody repeats the work:
+
+| Attempt | Result |
+|---------|--------|
+| `--stream-budget 1200` on a 16 GB machine | 377 streamed-memory refusals of 65.4 MB, budget at 1199.5 of 1200.0 MB, then the title's own assert (`0x80000003`). 2000 is the floor. |
+| `LARP_QUAD_PREWARM=1` | 93,318 pipelines to build; Windows commit headroom fell under 4 GiB and the layer dropped 57k of them to avoid OOM. Off. |
+| `LARP_PRELOAD_THREADS=high` (15 workers) | 15 x ~500 MB of driver compile working set on a 16 GB machine: free RAM to 670 MB, pagefile 10.2 GB, disk queue 61, and 5 pipelines/s instead of 30-50. The layer's own RAM-aware cap is right. |
+| `LARP_KEPT_MIPS_MB=128` | That is the hard floor in `mips.rs`; evicted mips were re-streamed every frame and the screen showed blocky low-detail textures. |
+| Static pass memoization | `preparing` is 0.12 ms of a 38 ms frame. A content signature costs about as much as the translation it would skip. Not worth the correctness risk. |
 
 ---
 
