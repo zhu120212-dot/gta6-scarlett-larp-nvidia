@@ -18,6 +18,19 @@ developer or publisher.
 
 ---
 
+## At a glance
+
+| | |
+|---|---|
+| **Target** | Scarlett-era Xbox Series title, run from your own dump |
+| **Approach** | `d3d12_xs` → `d3d12` translation, RDNA2 → DXIL shader recompiler, DirectStorage passthrough — no emulation |
+| **GPU / driver path** | NVIDIA RTX 40/50, Streamline DLSS-G, Reflex |
+| **Measured** | 24–31 fps on an RTX 5060 Laptop (8 GB) + 16 GB RAM, Windows 11 |
+| **Launcher** | `launch.exe` + `picker.ps1` graphics panel; seeds `settings.ini`, runs the layer from a clean dir |
+| **Not included** | No game data, no title executable, no `.rpf` archives |
+
+---
+
 ## Why test this
 
 Most GTA VI PC efforts are source forks that share one thing: software-paced
@@ -308,3 +321,7 @@ independently on top of it.
   (`GPL-2.0-only`).
 
 Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).
+
+---
+
+If this build is useful, a star keeps it visible to others searching for a Scarlett-era compatibility layer.
