@@ -12,6 +12,21 @@ console SDK that maps `d3d12_xs` → `d3d12`, recompiles RDNA2 shaders to DXIL
 at runtime, and passes DirectStorage I/O through to the host filesystem. No
 emulation, no virtualization.
 
+## What this is not
+
+- **Not an installer and not a "PC port" download.** Nothing is fetched, patched
+  or installed by the launcher; it starts a translation layer you build or
+  receive from this repository's releases.
+- **No game content is hosted here.** The repository and the release bundle
+  contain no title executable, no `.rpf` archive and no decryption keys. Supply
+  your own dump from hardware you own.
+- **No bypass of any store, DRM or entitlement check.** The layer translates
+  GDK/XGameRuntime calls; it does not unlock anything.
+- **Not affiliated with the platform holder or the publisher.**
+
+If a download elsewhere claims to install the title for you, it is not this
+project.
+
 **This repository contains no game files, code or assets.** You need your own
 copy of the game. It is not affiliated with or endorsed by the game's
 developer or publisher.
