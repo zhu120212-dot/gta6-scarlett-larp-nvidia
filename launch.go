@@ -512,15 +512,24 @@ func main() {
 	if strings.EqualFold(askedPreset, "ask") || strings.EqualFold(askedPreset, "ui") || strings.EqualFold(askedPreset, "menu") {
 		choice, err := runPicker(root, "medium", defaultVrs(), "on", defaultDisplay(), defaultAutoScale())
 		if err != nil {
-			fmt.Println("Cancelled: nothing started.")
-			return
+			// No picker.ps1 beside the launcher (source-only build) or the
+			// window was closed: fall through to a resolved step instead of
+			// refusing to start. A bench run needs no window anyway.
+			if _, statErr := os.Stat(filepath.Join(root, "picker.ps1")); statErr != nil {
+				fmt.Println("picker.ps1 not present: resolving the step from RAM (auto).")
+				askedPreset = "auto"
+			} else {
+				fmt.Println("Cancelled: nothing started.")
+				return
+			}
+		} else {
+			askedPreset = choice["preset"]
+			uiVrs = choice["vrs"]
+			uiFg = choice["fg"]
+			uiGuard = choice["guard"]
+			uiDisplay = choice["display"]
+			uiAutoScale = choice["autoscale"]
 		}
-		askedPreset = choice["preset"]
-		uiVrs = choice["vrs"]
-		uiFg = choice["fg"]
-		uiGuard = choice["guard"]
-		uiDisplay = choice["display"]
-		uiAutoScale = choice["autoscale"]
 	}
 	presetName := pickPreset(askedPreset)
 	preset, hasPreset := qualityPresets[presetName]

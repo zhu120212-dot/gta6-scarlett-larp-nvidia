@@ -5,8 +5,8 @@
 [![Language: Rust](https://img.shields.io/badge/language-Rust-orange)](#)
 [![GPU: NVIDIA DLSS](https://img.shields.io/badge/GPU-NVIDIA%20DLSS%20frame%20gen-76B900)](#)
 
-An independently maintained, NVIDIA-tuned **larp** distribution that runs
-**GTA VI (Xbox Series X|S)** natively on Windows from game files you supply —
+An independently maintained, NVIDIA-tuned **larp** distribution for a
+**Scarlett-era Xbox Series title** the user dumps from their own console —
 a clean-room GDK / XGameRuntime translation layer for the **Scarlett**
 console SDK that maps `d3d12_xs` → `d3d12`, recompiles RDNA2 shaders to DXIL
 at runtime, and passes DirectStorage I/O through to the host filesystem. No
@@ -46,23 +46,28 @@ of it verifiable in the repo:
 
 ## What's inside
 
-This repo ships a **single-file launcher** plus the runtime it needs, ready to
-extract and run:
+The source tree carries the launcher source, the picker script and the
+configuration. The built package (`launch.exe` and `tools\larp\*`) is attached to the
+[latest release](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases);
+build it yourself from this tree with the steps under *Building from source*.
+
+Source layout (what this repository contains):
 
 ```
-larp-NVIDIA-complete-v1.4/
-├── launch.exe                 single-file launcher (double-click to run)
-├── launch.go                  launcher source (auditable, rebuildable)
+.
+├── launch.go                  launcher source (Go, no dependencies)
 ├── picker.ps1                 the graphics panel (WinForms, one file)
-├── launcher.ini               defaults when the panel is skipped
+├── launcher.ini               preset / workers / overrides
 ├── controls.ini               PC mouse & keyboard bindings
-├── settings.ini               quality presets tuned for 8 GB VRAM
-└── tools/
-    └── larp/
-        ├── larp.exe           compatibility layer binary
-        ├── dlss/              NVIDIA Streamline DLSS-G (7 DLLs)
-        └── shader-replace/    replacement compute shaders (.dxil + .interface + .views)
+├── settings.ini               quality-preset template
+├── Cargo.toml                 Rust workspace (the translation layer)
+├── crates/                    larp-core .. larp-gpu, larp-hle, larp-shader
+└── docs/                      setup, controls, environment variables
 ```
+
+The release bundle adds what is built rather than written: `launch.exe`
+(compiled from `launch.go`) and `tools\larp\` (`larp.exe` compiled from
+`crates/`, plus the `dlss\` runtime and the `shader-replace\` files).
 
 `launch.exe` runs `larp.exe` from the clean `tools\larp` directory. This is
 critical: the game root normally bundles an old VC runtime (`msvcp140.dll`
@@ -108,9 +113,8 @@ Those figures are from **v1.3** (8 GB VRAM, 16 GB RAM). The interesting part
 of the breakdown is what is *not* in it: the translation layer costs 0.12 ms
 of a 38 ms frame, so CPU-side work is not what limits this. The card is.
 
-**Evidence.** The stills below are frames pulled straight from unedited screen
-recordings (`30 fps` capture, 2560×1528). The frame-rate readout is visible in
-each window title bar:
+**Evidence.** The readouts below were taken from the larp window title bar during
+unedited screen recordings (`30 fps` capture, 2560×1528):
 
 | Session | Scene | Title-bar readout | Still |
 |---------|-------|-------------------|-------|
@@ -131,7 +135,7 @@ Short unedited clips of the same sessions are attached to the
 | GPU | NVIDIA RTX 40/50, 8 GB VRAM |
 | RAM | 16 GB |
 | OS | Windows 11 |
-| Game | Your own `game_scarlett_master.exe` + `.rpf` archives |
+| Game | Your own the title's own executable + its `.rpf` archives (your dump) |
 
 ---
 
@@ -140,7 +144,7 @@ Short unedited clips of the same sessions are attached to the
 1. Download `larp-NVIDIA-complete-v1.4.zip` from
    **[Releases](https://github.com/zhu120212-dot/gta6-scarlett-larp-nvidia/releases)** and
    extract it.
-2. Place your game files (`game_scarlett_master.exe` and the `.rpf` archives)
+2. Place your own dump in the folder (the title's executable and its `.rpf` archives)
    in the same folder as `launch.exe`.
 3. Double-click **`launch.exe`**.
 
@@ -158,8 +162,11 @@ panel:
 ```
 
 Arrow keys move and change, Enter launches, Esc cancels without starting
-anything. The panel is drawn by `picker.ps1` (plain WinForms, one file, no
-runtime to install) and its answer overrides `launcher.ini` for that run.
+anything. The panel is drawn by `picker.ps1` (plain WinForms, one file, no runtime to
+install), which is shipped inside the release bundle and lives beside
+`launch.exe`; its answer overrides `launcher.ini` for that run. If the file is
+not present — a source-only build — the launcher resolves the step from RAM
+(`preset = auto`) instead of stopping.
 
 For unattended runs — a benchmark, a recording — set `preset` in
 `launcher.ini` to `low` / `medium` / `high` / `ultra` and the panel is skipped.
