@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zhu120212-dot.github.io/gta6-scarlett-larp-nvidia/sitemap.xml
