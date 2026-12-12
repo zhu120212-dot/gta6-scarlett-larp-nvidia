@@ -1631,8 +1631,26 @@ fn make_ngx(list: &ID3D12GraphicsCommandList, picture: (u32, u32, i32), render: 
     map.set_u32(c"Width", picture.0);
     map.set_u32(c"Height", picture.1);
     map.set_u32(c"DLSSG.BackbufferFormat", picture.2 as u32);
-    map.set_u32(c"DLSSG.InternalWidth", render[0]);
-    map.set_u32(c"DLSSG.InternalHeight", render[1]);
+    // `DLSSG.InternalWidth/Height` is the size the generated frames are made
+    // at. With `DLSSG.DynamicResolution` at 0 — which is what this layer
+    // says, since the title's render size is fixed for the run — NGX reads
+    // the internal size from `Width/Height`, and a value that disagrees with
+    // them is not a smaller render size but a broken one: the frames come
+    // out generated at 624p and stretched to 1080p, which is the blocky
+    // halo on screen around every moving edge.
+    //
+    // So the two are kept equal here. `LARP_FG_INTERNAL_RENDER=1` restores
+    // the old pairing (internal = DLSS's pre-upscale size) for comparison.
+    let internal_uses_render = std::env::var("LARP_FG_INTERNAL_RENDER")
+        .ok()
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
+    let (internal_w, internal_h) = if internal_uses_render {
+        (render[0], render[1])
+    } else {
+        (picture.0, picture.1)
+    };
+    map.set_u32(c"DLSSG.InternalWidth", internal_w);
+    map.set_u32(c"DLSSG.InternalHeight", internal_h);
     map.set_u32(c"DLSSG.DynamicResolution", 0);
     crate::mfg::try_unlock_loaded_providers();
     let mut handle = std::ptr::null_mut();
@@ -1670,6 +1688,53 @@ struct Evaluation<'a> {
 
 /// Evaluates NGX's generated frame `index` (from 1) on `list`; the result
 /// code.
+/// Whether frame generation runs at the title's current frame rate.
+///
+/// DLSS-G extrapolates the motion between two of the title's own frames. At
+/// 20 fps those are 50 ms apart, the motion is past the window its search
+/// covers, and the frames it generates come out as blocks instead of
+/// movement: the quality is lost and no frame rate is gained. Generation
+/// pauses below 28 fps and resumes above 32; the gap between the two
+/// thresholds keeps a rate sitting on the line from flickering.
+fn generation_allowed() -> bool {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    // Slower than 28 fps: pause. Faster than 32 fps: resume.
+    const PAUSE_SLOWER_THAN_US: u64 = 35_714;
+    const RESUME_FASTER_THAN_US: u64 = 31_250;
+    static ALLOWED: AtomicBool = AtomicBool::new(true);
+    static PREVIOUS: AtomicU64 = AtomicU64::new(0);
+
+    let now = crate::host::now_us();
+    let previous = PREVIOUS.swap(now, Ordering::Relaxed);
+    if previous == 0 || now <= previous {
+        return ALLOWED.load(Ordering::Relaxed);
+    }
+    let gap = now - previous;
+    let was = ALLOWED.load(Ordering::Relaxed);
+    let allowed = if gap > PAUSE_SLOWER_THAN_US {
+        false
+    } else if gap < RESUME_FASTER_THAN_US {
+        true
+    } else {
+        was
+    };
+    if allowed != was {
+        ALLOWED.store(allowed, Ordering::Relaxed);
+        let fps = 1_000_000.0 / gap as f64;
+        tracing::info!(
+            title_fps = format_args!("{fps:.1}"),
+            generation = allowed,
+            "DLSS frame generation: {}",
+            if allowed {
+                "on (the title's frames are fast enough to interpolate)"
+            } else {
+                "paused (the title's frames are too slow: generated frames would be blocks)"
+            },
+        );
+    }
+    allowed
+}
+
 fn evaluate(list: &ID3D12GraphicsCommandList, e: &Evaluation, index: u32) -> u32 {
     let Some(ngx) = crate::dlss::ngx() else { return 0xBAD0_0000 };
     let map = Map { params: e.feature.params as *mut Params, layout: ngx.layout };
@@ -2196,6 +2261,10 @@ pub(crate) fn present(
                             count: each,
                             hudless: hudless.as_ref(),
                         };
+                        // Asked before the loop, because the rate the title
+                        // is running at decides whether generating anything
+                        // at all helps (see `generation_allowed`).
+                        let each = if generation_allowed() { each } else { 0 };
                         for index in 1..=each {
                             let result = evaluate(list, &evaluation, index);
                             if !succeeded(result) {

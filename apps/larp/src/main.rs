@@ -21,12 +21,23 @@ mod run;
 mod shader;
 mod subrender;
 mod translate;
+#[cfg(windows)]
+mod tuning;
+#[cfg(feature = "pgo-flush")]
+mod pgo;
 mod ziplogs;
 
 use std::path::PathBuf;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
+
+/// The process allocator: a thread-local free list instead of the process
+/// heap's lock, which every recording thread would otherwise share on the
+/// per-frame small allocations (`apps/larp/Cargo.toml`).
+#[cfg(windows)]
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[derive(Parser)]
 #[command(
@@ -186,6 +197,10 @@ fn parse_budget_mb(value: &str) -> Result<u64, String> {
 fn main() -> Result<()> {
     agility::choose();
     larp_core::logging::init();
+    // Before anything runs for long: the title is killed rather than closed,
+    // so the profile has to reach disk on a timer (see `pgo`).
+    #[cfg(feature = "pgo-flush")]
+    pgo::spawn();
     larp_tracy::thread_name("larp-main");
     larp_tracy::wait_for_profiler();
     let cli = Cli::parse();
@@ -244,6 +259,12 @@ fn main() -> Result<()> {
             if let Some(host) = host {
                 advisor::check();
                 mods::load_all(host);
+            }
+            // Before `run` creates any thread, so the affinity mask covers the
+            // title's threads too; and only when the title actually starts.
+            #[cfg(windows)]
+            if execute {
+                tuning::apply();
             }
             run::run(
                 &exe,

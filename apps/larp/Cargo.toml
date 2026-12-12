@@ -22,7 +22,17 @@ clap.workspace = true
 walkdir.workspace = true
 larp-tracy.workspace = true
 tracing.workspace = true
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_SystemInformation"] }
+# The allocator: the layer makes tens of thousands of short-lived allocations
+# per frame, and the process heap serializes them behind a lock and carries a
+# header per block. mimalloc keeps a thread-local free list, so the contention
+# leaves the hot path. `default-features = false` skips its debug checks.
+mimalloc = { version = "0.1", default-features = false }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
 
 [features]
 # Debug-level logs and the debugging switches (frame capture, stack dumps,
@@ -40,6 +50,12 @@ tracy = ["larp-tracy/tracy"]
 # NVIDIA's Aftermath on Windows (`larp-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
 # when asked for (`--features aftermath`).
 aftermath = ["larp-hle/aftermath"]
+# Profile collection for PGO (`-Cprofile-generate`): a thread writes the
+# profile file every 15 s, because the title is killed rather than closed and
+# LLVM only writes at a normal exit. References `__llvm_profile_write_file`,
+# which only exists in a build made with `-Cprofile-generate`, so never turn
+# this on in a plain build.
+pgo-flush = []
 
 [lints]
 workspace = true

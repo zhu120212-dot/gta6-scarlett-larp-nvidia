@@ -985,6 +985,9 @@ extern "system" fn reset(this: This, allocator: This, pipeline: This) -> HRESULT
         host.reset();
         crate::cardzones::own(host, crate::cardzones::START);
         state.reset(pipeline);
+        // A reset list shades at `1x1`, and the title never sets a rate, so
+        // one call here covers everything the list records (`LARP_VRS`).
+        crate::vrs::apply(host);
     });
     S_OK
 }

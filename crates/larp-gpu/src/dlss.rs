@@ -262,7 +262,135 @@ fn taken() -> u64 {
 /// raised, here and on this thread so that the frame's end finds it at its
 /// first test (module comment), and at every frame until the reset has
 /// taken it.
+/// The render scales this can step between, highest first: the same ladder
+/// the settings menu offers (`larp-game` `settings.rs`, the `upscaler_mode`
+/// key), so a step taken here shows up there as a normal choice.
+const SCALES: [f64; 6] = [1.0, 0.77, 2.0 / 3.0, 0.58, 0.5, 1.0 / 3.0];
+
+/// Steps the render scale to hold the title's own frame rate at the target
+/// `LARP_AUTO_SCALE` names (a number: 30, 45, 60; unset or `off` leaves the
+/// scale alone).
+///
+/// The band matters because frame generation reads the title's frames: below
+/// 28 fps its interpolation has nothing to interpolate and the generated
+/// frames come out as blocks, which is what `generation_allowed` guards
+/// against. This keeps the rate above that line by rendering fewer pixels
+/// rather than by generating bad ones.
+///
+/// Every step makes the title rebuild its render targets (`reset_sizes`
+/// runs again), which is a visible hitch, so a step is only taken after the
+/// band has been missed for a while and is followed by a cooldown. The two
+/// thresholds are wide apart for the same reason the generation band is:
+/// a rate sitting exactly on the line must not oscillate.
+fn auto_scale() {
+    use std::sync::atomic::{AtomicI32, AtomicU64};
+
+    let target = match std::env::var("LARP_AUTO_SCALE") {
+        Ok(v) => {
+            let v = v.trim().to_owned();
+            if v.is_empty() || v.eq_ignore_ascii_case("off") {
+                return;
+            }
+            v.parse::<u32>().unwrap_or(0)
+        }
+        Err(_) => return,
+    };
+    if target < 20 || target > 240 {
+        return;
+    }
+    // Nothing to scale without an upscaler: the title's own renders at a
+    // fixed two thirds and takes no answer from us.
+    if upscaler() == OWN {
+        return;
+    }
+
+    let budget_us = 1_000_000u64 / u64::from(target);
+    // A frame over 115% of the budget is slow enough to step down from; one
+    // under 80% has room to step back up.
+    const COOLDOWN_FRAMES: i32 = 150;
+    const DOWN_AFTER: i32 = 45;
+    const UP_AFTER: i32 = 210;
+
+    static PREVIOUS: AtomicU64 = AtomicU64::new(0);
+    static SLOW: AtomicI32 = AtomicI32::new(0);
+    static FAST: AtomicI32 = AtomicI32::new(0);
+    static COOLDOWN: AtomicI32 = AtomicI32::new(0);
+    static LEVEL: AtomicI32 = AtomicI32::new(-1);
+
+    let now = crate::host::now_us();
+    let previous = PREVIOUS.swap(now, std::sync::atomic::Ordering::Relaxed);
+    if previous == 0 || now <= previous {
+        return;
+    }
+    let gap = now - previous;
+
+    if COOLDOWN.load(std::sync::atomic::Ordering::Relaxed) > 0 {
+        COOLDOWN.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        SLOW.store(0, std::sync::atomic::Ordering::Relaxed);
+        FAST.store(0, std::sync::atomic::Ordering::Relaxed);
+        return;
+    }
+
+    // Where the ladder stands now: read back from what is asked, so an
+    // explicit launcher.ini choice is the starting point rather than a
+    // number this invents.
+    let mut level = LEVEL.load(std::sync::atomic::Ordering::Relaxed);
+    if level < 0 {
+        let asked = f32::from_bits(ASKED_SCALE.load(std::sync::atomic::Ordering::Relaxed)) as f64;
+        let found = SCALES
+            .iter()
+            .position(|&s| (s - asked).abs() < 0.02)
+            .unwrap_or(3);
+        level = found as i32;
+        LEVEL.store(level, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    if gap > budget_us * 115 / 100 {
+        FAST.store(0, std::sync::atomic::Ordering::Relaxed);
+        let slow = SLOW.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        if slow < DOWN_AFTER || level as usize + 1 >= SCALES.len() {
+            return;
+        }
+        let next = level + 1;
+        LEVEL.store(next, std::sync::atomic::Ordering::Relaxed);
+        ASKED_SCALE.store((SCALES[next as usize] as f32).to_bits(), Relaxed);
+        SLOW.store(0, std::sync::atomic::Ordering::Relaxed);
+        COOLDOWN.store(COOLDOWN_FRAMES, std::sync::atomic::Ordering::Relaxed);
+        tracing::info!(
+            fps = format_args!("{:.1}", 1_000_000.0 / gap as f64),
+            from = format_args!("{:.3}", SCALES[level as usize]),
+            to = format_args!("{:.3}", SCALES[next as usize]),
+            target,
+            "auto resolution: stepping down (the title's frames are slower than the target)"
+        );
+    } else if gap < budget_us * 80 / 100 {
+        SLOW.store(0, std::sync::atomic::Ordering::Relaxed);
+        let fast = FAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        if fast < UP_AFTER || level <= 0 {
+            return;
+        }
+        let next = level - 1;
+        LEVEL.store(next, std::sync::atomic::Ordering::Relaxed);
+        ASKED_SCALE.store((SCALES[next as usize] as f32).to_bits(), Relaxed);
+        FAST.store(0, std::sync::atomic::Ordering::Relaxed);
+        COOLDOWN.store(COOLDOWN_FRAMES, std::sync::atomic::Ordering::Relaxed);
+        tracing::info!(
+            fps = format_args!("{:.1}", 1_000_000.0 / gap as f64),
+            from = format_args!("{:.3}", SCALES[level as usize]),
+            to = format_args!("{:.3}", SCALES[next as usize]),
+            target,
+            "auto resolution: stepping up (there is room again)"
+        );
+    } else {
+        SLOW.store(0, std::sync::atomic::Ordering::Relaxed);
+        FAST.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 pub fn render_frame_begins() {
+    // Before the request test below: a step taken here changes what is
+    // asked, and the test is what raises the title's frame reset.
+    auto_scale();
     let request = RESET_REQUEST.load(Relaxed);
     let taken = TAKEN.load(Relaxed);
     if request != 0 && taken != NOT_TAKEN && taken != asked_for() {

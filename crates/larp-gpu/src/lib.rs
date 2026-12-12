@@ -28,6 +28,7 @@ mod pix;
 mod made;
 mod heaps;
 mod sparse;
+mod vrs;
 pub mod cardmem;
 mod hostmem;
 mod poolheap;
